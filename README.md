@@ -51,6 +51,31 @@ Zimmer und Bett werden einmalig per Adresse eingestellt und gemerkt, z. B.
 
 `station.html` in einem zweiten Tab (gleicher Browser) öffnen. Die Wünsche erscheinen live, **getrennt nach Team** und **sortiert nach Dringlichkeit**, dann nach Wartezeit. Schmerzwerte (NRS) und Freitext sind sichtbar, ebenso die Sprache des Patienten. **Erledigt** entfernt den Wunsch – auch aus der Liste „offene Wünsche“ am Patientenbett. *Beispieldaten laden* füllt die Ansicht mit erfundenen Wünschen.
 
+## Veröffentlichen auf GitHub Pages (mit Passwort)
+
+Im Ordner **`docs/`** liegt eine fertige, **verschlüsselte** Fassung der App mit Passwortmaske. Nur dieser Ordner wird veröffentlicht.
+
+**Einmalig einschalten:** Auf GitHub im Repository *Settings → Pages* öffnen. Bei *Source* „Deploy from a branch“ wählen, dann den Branch und den Ordner **`/docs`** auswählen und auf *Save* klicken. Nach 1–2 Minuten ist die App erreichbar unter
+`https://<benutzername>.github.io/<repository>/` (Stationsansicht: `…/station.html`).
+
+**So funktioniert der Schutz**
+
+- Beim Öffnen erscheint die Passwortmaske. Das Passwort ist mit Punkten verdeckt, mit 👁 kann man es zur Kontrolle anzeigen.
+- Die App ist mit **AES-256** verschlüsselt. Der Schlüssel wird mit PBKDF2 (600 000 Durchläufe) aus dem Passwort abgeleitet. Ohne Passwort enthält die veröffentlichte Seite keinen lesbaren Inhalt.
+- **„Auf diesem Gerät angemeldet bleiben“** ist für das Tablet am Bett gedacht: Danach öffnet sich die Auswahltafel nach dem Einschalten direkt, ohne Passwort. Ohne Häkchen gilt die Anmeldung nur, bis der Browser geschlossen wird.
+- Abmelden bzw. Gerät zurücksetzen: in den Browser-Einstellungen die Website-Daten der Seite löschen.
+
+**Passwort ändern** (Node.js ab Version 18 nötig):
+
+```bash
+node tools/build.mjs "NeuesPasswort"
+```
+
+Danach den geänderten Ordner `docs/` committen und pushen. Das alte Passwort funktioniert dann nicht mehr. Auch die auf Tablets gemerkte Anmeldung gilt nicht mehr, dort muss das neue Passwort einmal eingegeben werden.
+Nach jeder Änderung an der App (`index.html`, `css/`, `js/`) muss der Befehl ebenfalls ausgeführt werden.
+
+> **Wichtig:** Das Repository ist derzeit **öffentlich**. Die veröffentlichte Seite ist geschützt, der **Quellcode im Repository** (Ordner `js/`, `css/` usw.) ist auf github.com aber für alle lesbar. Da nur erfundene Beispieldaten enthalten sind, ist das für einen Prototyp unkritisch. Soll auch der Code geschützt sein, das Repository auf *privat* stellen (GitHub Pages aus privaten Repositories braucht einen kostenpflichtigen GitHub-Tarif).
+
 ## Tablet so einrichten, dass die Tafel sofort erscheint
 
 Die App hat bewusst keine weiteren Menüs. Damit nach dem Einschalten direkt die Auswahltafel offen ist:
@@ -72,6 +97,9 @@ js/i18n.js          Alle Texte in allen Sprachen
 js/store.js         Ablage der Wünsche + Wartezeit-Schätzung
 js/app.js           Ablauf der Patientenansicht
 js/station.js       Ablauf der Stationsansicht
+tools/build.mjs     Erzeugt docs/ (gebündelt + verschlüsselt)
+tools/login-template.html  Passwortmaske
+docs/               Veröffentlichte, verschlüsselte Fassung für GitHub Pages
 ```
 
 - **Neuen Wunsch hinzufügen:** in `js/data.js` bei der Kategorie einen Eintrag `{ id, icon, team }` ergänzen und in `js/i18n.js` den Text `item_<id>` für jede Sprache.

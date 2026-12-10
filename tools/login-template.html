@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#144995">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Klingl – Anmeldung</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #144995; color: #0f1f3d;
+      display: grid; place-items: center; min-height: 100dvh; padding: 20px;
+    }
+    .card {
+      width: 100%; max-width: 460px; background: #fff; border-radius: 24px;
+      padding: 32px 28px; box-shadow: 0 10px 40px rgba(0,0,0,.25); text-align: center;
+    }
+    .logo {
+      width: 88px; height: 88px; margin: 0 auto 12px; border-radius: 22px;
+      background: #144995; display: grid; place-items: center;
+    }
+    h1 { margin: 0; color: #144995; font-size: 1.8rem; }
+    p { color: #4a5a78; margin: 6px 0 24px; font-size: 1.05rem; }
+    label { display: block; text-align: start; font-weight: 700; color: #144995; margin-bottom: 8px; font-size: 1.05rem; }
+    .field { position: relative; }
+    input[type=password], input[type=text] {
+      width: 100%; font: inherit; font-size: 1.3rem; padding: 16px 64px 16px 18px;
+      border: 3px solid #144995; border-radius: 16px; color: #0f1f3d; background: #fff;
+    }
+    input:focus-visible, button:focus-visible { outline: 4px solid #ffb300; outline-offset: 3px; }
+    .eye {
+      position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%);
+      width: 52px; height: 52px; border: 0; border-radius: 12px; background: #e7eef9;
+      font-size: 1.4rem; cursor: pointer;
+    }
+    .remember {
+      display: flex; align-items: center; gap: 12px; margin: 18px 0 22px;
+      text-align: start; font-size: 1rem; color: #0f1f3d; cursor: pointer;
+    }
+    .remember input { width: 26px; height: 26px; accent-color: #144995; flex: none; }
+    .go {
+      width: 100%; min-height: 64px; border: 0; border-radius: 16px;
+      background: #144995; color: #fff; font: inherit; font-size: 1.3rem; font-weight: 800;
+      box-shadow: 0 4px 0 #0d3270; cursor: pointer;
+    }
+    .go:disabled { opacity: .6; cursor: wait; }
+    .error { min-height: 1.6em; margin: 14px 0 0; color: #b00020; font-weight: 700; }
+    .shake { animation: shake .35s; }
+    @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  </style>
+</head>
+<body>
+  <form class="card" id="login" autocomplete="off">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 512 512" width="64" height="64"><path d="M256 104c-62 0-104 48-104 112v72l-36 56h280l-36-56v-72c0-64-42-112-104-112z" fill="#fff"/><circle cx="256" cy="380" r="34" fill="#fff"/></svg>
+    </div>
+    <h1>Klingl</h1>
+    <p>__SUBTITLE__</p>
+    <label for="pw">Passwort</label>
+    <div class="field">
+      <input id="pw" type="password" autocomplete="current-password" autofocus required>
+      <button type="button" class="eye" id="eye" aria-label="Passwort anzeigen" aria-pressed="false">👁</button>
+    </div>
+    <label class="remember"><input type="checkbox" id="remember">
+      Auf diesem Gerät angemeldet bleiben (für das Tablet am Bett)</label>
+    <button class="go" id="go" type="submit">Entsperren</button>
+    <div class="error" id="err" role="alert" aria-live="assertive"></div>
+  </form>
+
+  <script>
+  (function () {
+    "use strict";
+    // Verschlüsselte App (AES-256-GCM, Schlüssel per PBKDF2-SHA256 aus dem Passwort)
+    var PAYLOAD = __PAYLOAD__;
+    var KEY_STORE = "klingl.unlock";
+
+    function b64ToBytes(b) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+    function bytesToB64(a) { var s = ""; a = new Uint8Array(a); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+
+    async function deriveRaw(password) {
+      var base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+      return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: b64ToBytes(PAYLOAD.salt), iterations: PAYLOAD.iter }, base, 256);
+    }
+    async function decrypt(raw) {
+      var key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+      var plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64ToBytes(PAYLOAD.iv) }, key, b64ToBytes(PAYLOAD.data));
+      return new TextDecoder().decode(plain);
+    }
+    function show(html) { document.open(); document.write(html); document.close(); }
+
+    // Gespeicherten Schlüssel versuchen (gemerkt auf dem Gerät oder in dieser Sitzung)
+    var saved = localStorage.getItem(KEY_STORE) || sessionStorage.getItem(KEY_STORE);
+    if (saved && window.crypto && crypto.subtle) {
+      var form0 = document.getElementById("login");
+      form0.style.visibility = "hidden";   // kein Aufblitzen der Anmeldemaske
+      decrypt(b64ToBytes(saved)).then(show, function () {
+        localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE);
+        form0.style.visibility = "";
+      });
+    }
+
+    var form = document.getElementById("login"), pw = document.getElementById("pw"),
+        eye = document.getElementById("eye"), go = document.getElementById("go"),
+        err = document.getElementById("err");
+
+    eye.addEventListener("click", function () {
+      var visible = pw.type === "password";
+      pw.type = visible ? "text" : "password";
+      eye.setAttribute("aria-pressed", String(visible));
+      eye.setAttribute("aria-label", visible ? "Passwort verbergen" : "Passwort anzeigen");
+      eye.textContent = visible ? "🙈" : "👁";
+      pw.focus();
+    });
+
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      if (!window.crypto || !crypto.subtle) {
+        err.textContent = "Bitte die Seite über https:// öffnen."; return;
+      }
+      go.disabled = true; go.textContent = "Wird geprüft …"; err.textContent = "";
+      try {
+        var raw = await deriveRaw(pw.value);
+        var html = await decrypt(raw);
+        var store = document.getElementById("remember").checked ? localStorage : sessionStorage;
+        store.setItem(KEY_STORE, bytesToB64(raw));
+        show(html);
+      } catch (ex) {
+        err.textContent = "Falsches Passwort. Bitte erneut versuchen.";
+        form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
+        pw.select();
+        go.disabled = false; go.textContent = "Entsperren";
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
